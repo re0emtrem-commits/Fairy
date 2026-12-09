@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#020b18">
+  <title>Fairy</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #1258a8 0%, #072247 52%, #020b18 100%);
+      font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      color: #fff;
+    }
+
+    /* 背景掃描線 */
+    .scanlines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 1;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 2px,
+        rgba(0, 0, 0, 0.14) 2px, rgba(0, 0, 0, 0.14) 4px
+      );
+    }
+
+    /* 背景發光暈 */
+    .bg-glow {
+      position: fixed; width: 70vmin; height: 70vmin; border-radius: 50%;
+      background: radial-gradient(circle, rgba(45, 156, 255, 0.35) 0%, rgba(10, 50, 110, 0) 70%);
+      filter: blur(22px); pointer-events: none; z-index: 0;
+      transition: transform 0.35s ease, opacity 0.35s ease;
+    }
+
+    /* 中央核心圖示 */
+    .core-wrapper {
+      position: relative; z-index: 2;
+      width: 56vmin; height: 56vmin; max-width: 420px; max-height: 420px;
+      display: flex; justify-content: center; align-items: center;
+      cursor: pointer; margin-bottom: 8vh;
+      transition: transform 0.3s ease;
+    }
+    .core-svg {
+      width: 100%; height: 100%;
+      filter: drop-shadow(0 0 18px rgba(56, 178, 255, 0.55));
+      transition: filter 0.3s ease;
+    }
+
+    .eye-dot {
+      transform-origin: 150px 150px;
+      animation: idleFloat 5s ease-in-out infinite;
+    }
+    .outer-compass {
+      transform-origin: 150px 150px;
+      animation: slowSpin 26s linear infinite;
+    }
+
+    @keyframes idleFloat {
+      0%, 100% { transform: translate(0px, 0px); }
+      35% { transform: translate(-8px, -6px); }
+      70% { transform: translate(6px, -4px); }
+    }
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes speakPulse {
+      from { transform: translate(-20px, -22px) scale(0.95); }
+      to { transform: translate(-20px, -22px) scale(1.2); }
+    }
+
+    /* 播放語音時的發光脈動狀態 */
+    body.speaking .bg-glow { transform: scale(1.38); }
+    body.speaking .core-wrapper { transform: scale(1.06); }
+    body.speaking .core-svg {
+      filter: drop-shadow(0 0 38px rgba(135, 225, 255, 1));
+    }
+    body.speaking .eye-dot {
+      animation: speakPulse 0.4s ease-in-out infinite alternate;
+    }
+    body.speaking .outer-compass {
+      animation: slowSpin 6s linear infinite;
+    }
+
+    /* 字幕提示框 */
+    .subtitle-box {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      width: min(88vw, 660px); z-index: 3; text-align: center;
+      background: rgba(4, 15, 32, 0.6);
+      border: 1px solid rgba(90, 185, 255, 0.35);
+      border-radius: 14px; padding: 12px 20px;
+      backdrop-filter: blur(6px);
+      font-size: 16px; line-height: 1.5; color: #e4f3ff;
+      text-shadow: 0 0 8px rgba(60, 170, 255, 0.6);
+      transition: opacity 0.4s ease;
+    }
+    .subtitle-box.hidden { opacity: 0; pointer-events: none; }
+
+    /* 底部 Fairy 標籤列 */
+    .bottom-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 48px; z-index: 4;
+      background: #05070a; border-top: 3px solid #2b313a;
+      display: flex; justify-content: center; align-items: flex-start;
+    }
+    .name-tag {
+      position: relative; top: -22px; padding: 6px 46px 8px;
+      background: linear-gradient(180deg, #1b2028 0%, #090c10 100%);
+      border: 3px solid #3c4552; border-bottom: none;
+      border-radius: 14px 14px 0 0;
+      font-size: 20px; font-weight: 800; letter-spacing: 1px; color: #fff;
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.6);
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <div class="scanlines"></div>
+
+  <!-- Fairy 藍色核心（點擊啟動／手動試播） -->
+  <div class="core-wrapper" id="coreBtn">
+    <svg class="core-svg" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="150" cy="150" r="126" fill="rgba(12, 60, 128, 0.45)" stroke="rgba(90, 185, 255, 0.55)" stroke-width="2.5"/>
+      <g class="outer-compass" fill="rgba(7, 38, 86, 0.72)">
+        <polygon points="150,34 176,72 124,72"/>
+        <polygon points="150,266 176,228 124,228"/>
+        <polygon points="34,150 72,124 72,176"/>
+        <polygon points="266,150 228,124 228,176"/>
+      </g>
+      <circle cx="150" cy="150" r="76" fill="none" stroke="#edf2f7" stroke-width="22"/>
+      <circle cx="150" cy="150" r="57" fill="none" stroke="#99bfe8" stroke-width="11"/>
+      <circle cx="150" cy="150" r="48" fill="#0d4185" stroke="#5eb4ff" stroke-width="2.5"/>
+      <circle class="eye-dot" cx="176" cy="180" r="21" fill="#edf2f7" stroke="#b9d6f4" stroke-width="2"/>
+    </svg>
+  </div>
+
+  <div class="subtitle-box" id="subtitle">點擊畫面中央啟動語音待機</div>
+
+  <div class="bottom-bar">
+    <div class="name-tag">Fairy</div>
+  </div>
+
+  <script>
+    // 你的語音檔名（請放在跟 index.html 同一個資料夾）
+    const AUDIO_FILE = 'fairy_reply.mp3';
+
+    // 辨識喚醒詞（包含中文語音辨識常出現的同音字，大幅提高靈敏度）
+    const WAKE_WORDS = /fairy|ferry|furry|berry|very|菲莉|費莉|菲利|費里|飛利|肥力|飛瑞|法瑞/i;
+
+    const subtitleEl = document.getElementById('subtitle');
+    const coreBtn = document.getElementById('coreBtn');
+    const audioPlayer = new Audio(AUDIO_FILE);
+    audioPlayer.preload = 'auto';
+
+    let recognition = null;
+    let isRunning = false;
+    let isPlaying = false;
+
+    function showSubtitle(text, autoHide = false) {
+      subtitleEl.textContent = text;
+      subtitleEl.classList.remove('hidden');
+      if (autoHide) {
+        setTimeout(() => {
+          if (!isPlaying) subtitleEl.classList.add('hidden');
+        }, 3000);
+      }
+    }
+
+    // 請求 Android 螢幕常亮
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
+      } catch (e) {}
+    }
+
+    function startRecognitionSafe() {
+      if (!isRunning || isPlaying) return;
+      try { recognition.start(); } catch (e) {}
+    }
+
+    // 播放 Fairy 語音（播放期間暫停收音，防止回音重複觸發）
+    function playFairyVoice() {
+      if (isPlaying) return;
+      isPlaying = true;
+
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+
+      document.body.classList.add('speaking');
+      showSubtitle('「系統啟動完成。我是三型總序式集成泛用人工智能，開發代號：Fairy。您好，主人。」');
+
+      audioPlayer.currentTime = 0;
+
+      const finishPlayback = () => {
+        document.body.classList.remove('speaking');
+        subtitleEl.classList.add('hidden');
+        // 播完停 1 秒再重啟麥克風，避免餘音回授
+        setTimeout(() => {
+          isPlaying = false;
+          startRecognitionSafe();
+        }, 1000);
+      };
+
+      audioPlayer.onended = finishPlayback;
+      audioPlayer.onerror = () => {
+        showSubtitle(`找不到音檔「${AUDIO_FILE}」，請確認檔名與位置是否正確`);
+        document.body.classList.remove('speaking');
+        isPlaying = false;
+        startRecognitionSafe();
+      };
+
+      audioPlayer.play().catch(() => {
+        finishPlayback();
+      });
+    }
+
+    // 啟動持續監聽
+    function startListening() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showSubtitle('請使用 Android Chrome 開啟此網頁');
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = 'zh-TW';
+      recognition.continuous = false;
+      recognition.interimResults = true; // 邊講邊辨識，喊完 Fairy 反應更快
+
+      recognition.onresult = (event) => {
+        if (isPlaying) return;
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const text = event.results[i][0].transcript;
+          if (WAKE_WORDS.test(text)) {
+            playFairyVoice();
+            break;
+          }
+        }
+      };
+
+      // Android 語音辨識停頓後會自動結束，這裡負責無縫重啟
+      recognition.onend = () => {
+        if (isRunning && !isPlaying) {
+          setTimeout(startRecognitionSafe, 250);
+        }
+      };
+
+      recognition.onerror = (e) => {
+        if (e.error === 'not-allowed') {
+          showSubtitle('請允許麥克風權限（必須透過 HTTPS 網址開啟）');
+          isRunning = false;
+        }
+      };
+
+      isRunning = true;
+      showSubtitle('待機中… 喊一聲「Fairy」試試看', true);
+      startRecognitionSafe();
+    }
+
+    // 第一次點擊：解鎖 Android 音訊播放並啟動收音；之後點擊：可直接手動試播
+    coreBtn.addEventListener('click', () => {
+      if (!isRunning) {
+        // 靜音微播一次以解鎖平板自動播放權限
+        audioPlayer.muted = true;
+        audioPlayer.play().then(() => {
+          audioPlayer.pause();
+          audioPlayer.currentTime = 0;
+          audioPlayer.muted = false;
+        }).catch(() => {
+          audioPlayer.muted = false;
+        });
+
+        requestWakeLock();
+        startListening();
+      } else {
+        playFairyVoice();
+      }
+    });
+  </script>
+</body>
+</html>
